@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Baño">
+<title>Seguimiento</title>
+<style>
+  :root{
+    --bg:#F5F1E8;
+    --ink:#2E2A24;
+    --muted:#8B8578;
+    --line:#DCD5C4;
+    --empty:#fff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    display:flex;flex-direction:column;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .screen{flex:1;display:none;flex-direction:column;padding:20px 20px 90px;overflow-y:auto;}
+  .screen.active{display:flex;}
+
+  /* TODAY VIEW */
+  #today{align-items:center;justify-content:center;text-align:center;gap:26px;}
+  #today .date{font-size:14px;color:var(--muted);text-transform:capitalize;}
+  #today .big-icon{height:110px;display:flex;align-items:center;justify-content:center;}
+  #today .big-icon .circle{width:88px;height:88px;}
+  #today .big-icon .empty-ring{width:88px;height:88px;border-radius:50%;border:3px solid var(--line);}
+  #today .status{font-size:16px;font-weight:600;min-height:22px;}
+  .options{display:flex;gap:12px;}
+  .opt-btn{
+    width:64px;height:64px;border-radius:18px;border:1.5px solid var(--line);
+    background:#fff;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:transform .1s, border-color .15s;
+  }
+  .opt-btn .circle{width:30px;height:30px;}
+  .opt-btn:active{transform:scale(0.92);}
+  .opt-btn.selected{border-color:var(--ink);border-width:2px;}
+  .opt-labels{display:flex;gap:12px;font-size:10px;color:var(--muted);}
+  .opt-labels span{width:64px;text-align:center;}
+  .clear-link{font-size:13px;color:var(--muted);text-decoration:underline;background:none;border:none;cursor:pointer;padding:8px;}
+
+  /* CALENDAR VIEW */
+  #calendarView header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  #calendarView header button{background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;padding:6px 10px;}
+  #calendarView h1{font-size:17px;font-weight:600;margin:0;text-align:center;text-transform:capitalize;}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+  .dow{text-align:center;font-size:11px;color:var(--muted);padding-bottom:4px;}
+  .day{
+    aspect-ratio:1;border-radius:10px;background:var(--empty);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;position:relative;font-size:12px;color:var(--ink);transition:transform .1s;
+  }
+  .day:active{transform:scale(0.94);}
+  .day.blank{visibility:hidden;cursor:default;}
+  .day .num{position:absolute;top:4px;left:6px;font-size:10px;color:var(--muted);}
+  .day .ic .circle{width:16px;height:16px;}
+  .circle{
+    display:inline-block;border-radius:50%;
+  }
+  .circle.none{background:#E8B04B;}
+  .circle.little{background:#7FA65C;}
+  .circle.good{background:#4A7C59;}
+  .circle.hard{background:#B5613D;}
+  .day.today{border-color:var(--ink);border-width:1.5px;}
+  .legend{display:flex;justify-content:center;gap:12px;margin-top:20px;flex-wrap:wrap;font-size:11px;color:var(--muted);}
+  .legend span{display:flex;align-items:center;gap:5px;}
+  .legend .circle{width:12px;height:12px;}
+  .legend .empty-ring{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--line);}
+  .stats{margin-top:18px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;font-size:13px;text-align:center;color:var(--muted);}
+  .stats b{color:var(--ink);}
+
+  /* TAB BAR */
+  nav{
+    position:fixed;bottom:0;left:0;right:0;
+    padding-bottom:env(safe-area-inset-bottom);
+    background:#fff;border-top:1px solid var(--line);
+    display:flex;
+  }
+  nav button{
+    flex:1;padding:12px 0 10px;background:none;border:none;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    color:var(--muted);font-size:11px;
+  }
+  nav button.active{color:var(--ink);font-weight:600;}
+  nav button .navicon{font-size:20px;}
+</style>
+</head>
+<body>
+
+<div class="screen active" id="today">
+  <div class="date" id="todayDate"></div>
+  <div class="big-icon" id="bigIcon"><span class="empty-ring"></span></div>
+  <div class="status" id="statusText">Sin registrar</div>
+  <div>
+    <div class="options" id="options"></div>
+    <div class="opt-labels">
+      <span>Nada</span><span>Poco</span><span>Normal</span><span>Difícil</span>
+    </div>
+  </div>
+  <button class="clear-link" id="clearBtn">Borrar registro de hoy</button>
+</div>
+
+<div class="screen" id="calendarView">
+  <header>
+    <button id="prev">‹</button>
+    <h1 id="monthLabel"></h1>
+    <button id="next">›</button>
+  </header>
+  <div class="grid" id="dow"></div>
+  <div class="grid" id="calendar" style="margin-top:6px;"></div>
+  <div class="legend">
+    <span><span class="empty-ring"></span> vacío</span>
+    <span><span class="circle none"></span> nada</span>
+    <span><span class="circle little"></span> poco</span>
+    <span><span class="circle good"></span> normal</span>
+    <span><span class="circle hard"></span> difícil</span>
+  </div>
+  <div class="stats" id="stats"></div>
+</div>
+
+<nav>
+  <button id="tabToday" class="active"><span class="navicon">📅</span>Hoy</button>
+  <button id="tabCal"><span class="navicon">🗓️</span>Ver todo</button>
+</nav>
+
+<script>
+const stateOrder = ['none','little','good','hard'];
+const labels = {none:'Nada',little:'Poco',good:'Normal',hard:'Difícil'};
+function circleHTML(state){
+  return `<span class="circle ${state}"></span>`;
+}
+const dowNames = ['D','L','M','M','J','V','S'];
+const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fullDowNames = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+
+let data = {};
+let current = new Date();
+const now = new Date();
+const todayKey = keyFor(now.getFullYear(), now.getMonth(), now.getDate());
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwTGy3am8_TcG_z9U9wKcR-FRPS31C8LCCAY9Tfu9Ldqk2WRmOO7USK0Vzoj01OPBg0ug/exec';
+let syncTimer = null;
+
+function syncToSheet(){
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try{
+      await fetch(SHEET_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: JSON.stringify(data)
+      });
+    }catch(err){
+      console.error('Error sincronizando con Sheets:', err);
+    }
+  }, 800);
+}
+
+function keyFor(y,m,d){
+  return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+
+async function load(){
+  try{
+    const raw = localStorage.getItem('poop-data');
+    data = raw ? JSON.parse(raw) : {};
+  }catch(e){ data = {}; }
+  renderToday();
+  renderCalendar();
+}
+
+async function save(){
+  try{ localStorage.setItem('poop-data', JSON.stringify(data)); }
+  catch(e){ console.error('storage error', e); }
+  syncToSheet();
+}
+
+/* ---- TODAY VIEW ---- */
+function renderToday(){
+  document.getElementById('todayDate').textContent =
+    `${fullDowNames[now.getDay()]}, ${now.getDate()} de ${monthNames[now.getMonth()]}`;
+
+  const optsEl = document.getElementById('options');
+  optsEl.innerHTML = '';
+  stateOrder.forEach(state=>{
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn' + (data[todayKey]===state ? ' selected' : '');
+    btn.innerHTML = circleHTML(state);
+    btn.onclick = () => setToday(state);
+    optsEl.appendChild(btn);
+  });
+
+  const state = data[todayKey];
+  document.getElementById('bigIcon').innerHTML = state ? circleHTML(state) : '<span class="empty-ring"></span>';
+  document.getElementById('statusText').textContent = state ? labels[state] : 'Sin registrar';
+}
+
+function setToday(state){
+  if(data[todayKey] === state) delete data[todayKey];
+  else data[todayKey] = state;
+  save();
+  renderToday();
+  renderCalendar();
+}
+
+document.getElementById('clearBtn').onclick = () => {
+  delete data[todayKey];
+  save();
+  renderToday();
+  renderCalendar();
+};
+
+/* ---- CALENDAR VIEW ---- */
+function renderCalendar(){
+  const y = current.getFullYear(), m = current.getMonth();
+  document.getElementById('monthLabel').textContent = `${monthNames[m]} ${y}`;
+
+  const dowEl = document.getElementById('dow');
+  dowEl.innerHTML = dowNames.map(d=>`<div class="dow">${d}</div>`).join('');
+
+  const firstDay = new Date(y,m,1).getDay();
+  const daysInMonth = new Date(y,m+1,0).getDate();
+  const cal = document.getElementById('calendar');
+  cal.innerHTML = '';
+
+  for(let i=0;i<firstDay;i++) cal.innerHTML += `<div class="day blank"></div>`;
+
+  for(let d=1; d<=daysInMonth; d++){
+    const key = keyFor(y,m,d);
+    const state = data[key];
+    const isToday = key === todayKey;
+    const div = document.createElement('div');
+    div.className = 'day' + (isToday ? ' today' : '');
+    div.innerHTML = `<span class="num">${d}</span><span class="ic">${state ? circleHTML(state) : ''}</span>`;
+    div.onclick = () => cycleDay(key, div);
+    cal.appendChild(div);
+  }
+  updateStats();
+}
+
+function cycleDay(key, el){
+  const order = [null,'none','little','good','hard'];
+  const cur = data[key] || null;
+  let idx = (order.indexOf(cur) + 1) % order.length;
+  const next = order[idx];
+  if(next === null) delete data[key]; else data[key] = next;
+  el.querySelector('.ic').innerHTML = next ? circleHTML(next) : '';
+  save();
+  updateStats();
+  if(key === todayKey) renderToday();
+}
+
+function updateStats(){
+  const y = current.getFullYear(), m = current.getMonth();
+  const daysInMonth = new Date(y,m+1,0).getDate();
+  let count = 0;
+  for(let d=1; d<=daysInMonth; d++) if(data[keyFor(y,m,d)]) count++;
+  document.getElementById('stats').innerHTML = `<b>${count}</b> día${count===1?'':'s'} registrado${count===1?'':'s'} este mes`;
+}
+
+document.getElementById('prev').onclick = () => { current.setMonth(current.getMonth()-1); renderCalendar(); };
+document.getElementById('next').onclick = () => { current.setMonth(current.getMonth()+1); renderCalendar(); };
+
+/* ---- TABS ---- */
+const tabToday = document.getElementById('tabToday');
+const tabCal = document.getElementById('tabCal');
+tabToday.onclick = () => switchTab('today');
+tabCal.onclick = () => switchTab('calendarView');
+
+function switchTab(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  tabToday.classList.toggle('active', id==='today');
+  tabCal.classList.toggle('active', id==='calendarView');
+}
+
+load();
+</script>
+</body>
+</html>
