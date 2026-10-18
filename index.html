@@ -47,6 +47,23 @@
   .opt-btn.selected{border-color:var(--ink);border-width:2px;}
   .opt-labels{display:flex;gap:12px;font-size:10px;color:var(--muted);}
   .opt-labels span{width:64px;text-align:center;}
+  .coffee-control{display:flex;align-items:center;gap:8px;}
+  .coffee-toggle{
+    width:52px;height:52px;padding:0;border-radius:18px;border:1.5px solid var(--line);
+    background:#fff;color:var(--muted);display:flex;align-items:center;justify-content:center;
+    position:relative;font:inherit;font-size:13px;cursor:pointer;
+    transition:transform .1s, border-color .15s, background .15s;
+  }
+  .coffee-toggle:active{transform:scale(0.96);}
+  .coffee-toggle.selected{border-color:var(--ink);background:#EFE5D1;color:var(--ink);font-weight:600;}
+  .coffee-toggle .coffee-icon{font-size:20px;line-height:1;}
+  .coffee-more{position:absolute;top:5px;right:7px;font-size:13px;font-weight:700;line-height:1;}
+  .coffee-add,.coffee-remove{
+    width:34px;height:34px;padding:0;border-radius:50%;border:1.5px solid var(--line);
+    background:#fff;color:var(--ink);font:inherit;font-size:20px;line-height:1;cursor:pointer;
+  }
+  .coffee-add:active,.coffee-remove:active{transform:scale(0.92);}
+  .coffee-add[hidden],.coffee-remove[hidden]{display:none;}
   .clear-link{font-size:13px;color:var(--muted);text-decoration:underline;background:none;border:none;cursor:pointer;padding:8px;}
 
   /* CALENDAR VIEW */
@@ -63,7 +80,9 @@
   .day:active{transform:scale(0.94);}
   .day.blank{visibility:hidden;cursor:default;}
   .day .num{position:absolute;top:4px;left:6px;font-size:10px;color:var(--muted);}
+  .day .ic{display:flex;align-items:center;gap:2px;}
   .day .ic .circle{width:16px;height:16px;}
+  .day .coffee-mark{position:absolute;top:4px;right:5px;font-size:12px;line-height:1;white-space:nowrap;}
   .circle{
     display:inline-block;border-radius:50%;
   }
@@ -75,6 +94,7 @@
   .legend{display:flex;justify-content:center;gap:12px;margin-top:20px;flex-wrap:wrap;font-size:11px;color:var(--muted);}
   .legend span{display:flex;align-items:center;gap:5px;}
   .legend .circle{width:12px;height:12px;}
+  .legend .coffee-mark{font-size:13px;line-height:1;}
   .legend .empty-ring{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--line);}
   .stats{margin-top:18px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;font-size:13px;text-align:center;color:var(--muted);}
   .stats b{color:var(--ink);}
@@ -107,6 +127,14 @@
       <span>Nada</span><span>Poco</span><span>Normal</span><span>Difícil</span>
     </div>
   </div>
+  <div class="coffee-control">
+    <button class="coffee-remove" id="coffeeRemoveBtn" type="button" aria-label="Quitar un café" title="Quitar un café" hidden>−</button>
+    <button class="coffee-toggle" id="coffeeBtn" type="button" aria-label="Registrar café de hoy" title="Café" aria-pressed="false">
+      <span class="coffee-icon" aria-hidden="true">☕</span>
+      <span class="coffee-more" id="coffeeMore" aria-hidden="true" hidden>+</span>
+    </button>
+    <button class="coffee-add" id="coffeeAddBtn" type="button" aria-label="Sumar otro café" title="Sumar otro café" hidden>+</button>
+  </div>
   <button class="clear-link" id="clearBtn">Borrar registro de hoy</button>
 </div>
 
@@ -124,6 +152,7 @@
     <span><span class="circle little"></span> poco</span>
     <span><span class="circle good"></span> normal</span>
     <span><span class="circle hard"></span> difícil</span>
+    <span><span class="coffee-mark" aria-hidden="true">☕</span> café</span>
   </div>
   <div class="stats" id="stats"></div>
 </div>
@@ -139,11 +168,21 @@ const labels = {none:'Nada',little:'Poco',good:'Normal',hard:'Difícil'};
 function circleHTML(state){
   return `<span class="circle ${state}"></span>`;
 }
+function coffeeCountFor(key){
+  const value = coffeeData[key];
+  if(value === true) return 1;
+  const count = Number(value);
+  return Number.isFinite(count) && count > 0 ? count : 0;
+}
+function coffeeHTML(count){
+  return `<span class="coffee-mark" aria-hidden="true">${'☕'.repeat(count)}</span>`;
+}
 const dowNames = ['D','L','M','M','J','V','S'];
 const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const fullDowNames = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 
 let data = {};
+let coffeeData = {};
 let current = new Date();
 const now = new Date();
 const todayKey = keyFor(now.getFullYear(), now.getMonth(), now.getDate());
@@ -174,6 +213,10 @@ async function load(){
     const raw = localStorage.getItem('poop-data');
     data = raw ? JSON.parse(raw) : {};
   }catch(e){ data = {}; }
+  try{
+    const rawCoffee = localStorage.getItem('coffee-data');
+    coffeeData = rawCoffee ? JSON.parse(rawCoffee) : {};
+  }catch(e){ coffeeData = {}; }
   renderToday();
   renderCalendar();
 }
@@ -182,6 +225,11 @@ async function save(){
   try{ localStorage.setItem('poop-data', JSON.stringify(data)); }
   catch(e){ console.error('storage error', e); }
   syncToSheet();
+}
+
+function saveCoffee(){
+  try{ localStorage.setItem('coffee-data', JSON.stringify(coffeeData)); }
+  catch(e){ console.error('coffee storage error', e); }
 }
 
 /* ---- TODAY VIEW ---- */
@@ -202,6 +250,17 @@ function renderToday(){
   const state = data[todayKey];
   document.getElementById('bigIcon').innerHTML = state ? circleHTML(state) : '<span class="empty-ring"></span>';
   document.getElementById('statusText').textContent = state ? labels[state] : 'Sin registrar';
+
+  const coffeeBtn = document.getElementById('coffeeBtn');
+  const coffeeCount = coffeeCountFor(todayKey);
+  const hadCoffee = coffeeCount > 0;
+  coffeeBtn.classList.toggle('selected', hadCoffee);
+  coffeeBtn.setAttribute('aria-pressed', String(hadCoffee));
+  coffeeBtn.setAttribute('aria-label', hadCoffee ? `Quitar ${coffeeCount} café${coffeeCount===1?'':'s'} de hoy` : 'Registrar café de hoy');
+  coffeeBtn.title = hadCoffee ? `${coffeeCount} café${coffeeCount===1?'':'s'}` : 'Café';
+  document.getElementById('coffeeMore').hidden = coffeeCount < 2;
+  document.getElementById('coffeeRemoveBtn').hidden = !hadCoffee;
+  document.getElementById('coffeeAddBtn').hidden = !hadCoffee;
 }
 
 function setToday(state){
@@ -214,7 +273,33 @@ function setToday(state){
 
 document.getElementById('clearBtn').onclick = () => {
   delete data[todayKey];
+  delete coffeeData[todayKey];
   save();
+  saveCoffee();
+  renderToday();
+  renderCalendar();
+};
+
+document.getElementById('coffeeBtn').onclick = () => {
+  if(coffeeCountFor(todayKey)) delete coffeeData[todayKey];
+  else coffeeData[todayKey] = 1;
+  saveCoffee();
+  renderToday();
+  renderCalendar();
+};
+
+document.getElementById('coffeeAddBtn').onclick = () => {
+  coffeeData[todayKey] = coffeeCountFor(todayKey) + 1;
+  saveCoffee();
+  renderToday();
+  renderCalendar();
+};
+
+document.getElementById('coffeeRemoveBtn').onclick = () => {
+  const nextCount = coffeeCountFor(todayKey) - 1;
+  if(nextCount > 0) coffeeData[todayKey] = nextCount;
+  else delete coffeeData[todayKey];
+  saveCoffee();
   renderToday();
   renderCalendar();
 };
@@ -240,7 +325,8 @@ function renderCalendar(){
     const isToday = key === todayKey;
     const div = document.createElement('div');
     div.className = 'day' + (isToday ? ' today' : '');
-    div.innerHTML = `<span class="num">${d}</span><span class="ic">${state ? circleHTML(state) : ''}</span>`;
+    const coffeeCount = coffeeCountFor(key);
+    div.innerHTML = `<span class="num">${d}</span><span class="ic">${state ? circleHTML(state) : ''}${coffeeCount ? coffeeHTML(coffeeCount) : ''}</span>`;
     div.onclick = () => cycleDay(key, div);
     cal.appendChild(div);
   }
@@ -263,8 +349,26 @@ function updateStats(){
   const y = current.getFullYear(), m = current.getMonth();
   const daysInMonth = new Date(y,m+1,0).getDate();
   let count = 0;
-  for(let d=1; d<=daysInMonth; d++) if(data[keyFor(y,m,d)]) count++;
-  document.getElementById('stats').innerHTML = `<b>${count}</b> día${count===1?'':'s'} registrado${count===1?'':'s'} este mes`;
+  let coffeeTracked = 0, coffeeEvents = 0;
+  let noCoffeeTracked = 0, noCoffeeEvents = 0;
+  for(let d=1; d<=daysInMonth; d++){
+    const key = keyFor(y,m,d);
+    const state = data[key];
+    if(!state) continue;
+    count++;
+    const hadEvent = state !== 'none';
+    if(coffeeCountFor(key)){
+      coffeeTracked++;
+      if(hadEvent) coffeeEvents++;
+    }else{
+      noCoffeeTracked++;
+      if(hadEvent) noCoffeeEvents++;
+    }
+  }
+  const rate = (events, tracked) => tracked ? `${Math.round(events / tracked * 100)}%` : 'sin datos';
+  document.getElementById('stats').innerHTML =
+    `<b>${count}</b> día${count===1?'':'s'} registrado${count===1?'':'s'} este mes<br>` +
+    `Frecuencia con café: <b>${rate(coffeeEvents, coffeeTracked)}</b> · sin café: <b>${rate(noCoffeeEvents, noCoffeeTracked)}</b>`;
 }
 
 document.getElementById('prev').onclick = () => { current.setMonth(current.getMonth()-1); renderCalendar(); };
