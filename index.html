@@ -349,26 +349,14 @@ function updateStats(){
   const y = current.getFullYear(), m = current.getMonth();
   const daysInMonth = new Date(y,m+1,0).getDate();
   let count = 0;
-  let coffeeTracked = 0, coffeeEvents = 0;
-  let noCoffeeTracked = 0, noCoffeeEvents = 0;
   for(let d=1; d<=daysInMonth; d++){
     const key = keyFor(y,m,d);
     const state = data[key];
     if(!state) continue;
     count++;
-    const hadEvent = state !== 'none';
-    if(coffeeCountFor(key)){
-      coffeeTracked++;
-      if(hadEvent) coffeeEvents++;
-    }else{
-      noCoffeeTracked++;
-      if(hadEvent) noCoffeeEvents++;
-    }
   }
-  const rate = (events, tracked) => tracked ? `${Math.round(events / tracked * 100)}%` : 'sin datos';
   document.getElementById('stats').innerHTML =
-    `<b>${count}</b> día${count===1?'':'s'} registrado${count===1?'':'s'} este mes<br>` +
-    `Frecuencia con café: <b>${rate(coffeeEvents, coffeeTracked)}</b> · sin café: <b>${rate(noCoffeeEvents, noCoffeeTracked)}</b>`;
+    `<b>${count}</b> día${count===1?'':'s'} registrado${count===1?'':'s'} este mes`;
 }
 
 document.getElementById('prev').onclick = () => { current.setMonth(current.getMonth()-1); renderCalendar(); };
